@@ -1,0 +1,251 @@
+--5 Utilizando el modelo estrella, responder:
+-----a) Cuantas categorias de libros se tienen?
+SELECT COUNT(*) AS total_categorias
+FROM DimCategory;
+-----R/ Hay 50 categorias
+
+
+-----b) Cuantos libros por categoria hay
+SELECT 
+    dc.category_name,
+    COUNT(DISTINCT fp.book_id) AS total_libros
+FROM FactPage fp
+JOIN DimCategory dc ON fp.category_id = dc.category_id
+JOIN DimBook db ON fp.book_id = db.book_id
+GROUP BY dc.category_name
+ORDER BY total_libros DESC;
+--R/
+--------------------+--------------
+--- Childrens          |          152
+--- Fiction            |          110
+--- Christian          |           75
+---- Humor              |           67
+----- Adult Fiction      |           65
+----- Biography          |           54
+---- Horror             |           48
+----- Erotica            |           35
+----- Art                |           32
+---- Default            |           30
+---- Fantasy            |           29
+---- Add a comment      |           26
+--- Sports and Games   |           19
+--- Academic           |           19
+--- Autobiography      |           18
+--- Psychology         |           17
+--- New Adult          |           17
+--- Classics           |           16
+-- Music              |           14
+-- Christian Fiction  |           13
+-- Business           |           12
+-- Cultural           |           11
+-- Historical         |           11
+-- Crime              |           11
+-- Science Fiction    |           10
+-- Philosophy         |            9
+-- Food and Drink     |            8
+-- Science            |            7
+-- Novels             |            7
+-- Health             |            6
+-- Historical Fiction |            6
+-- Poetry             |            6
+-- Nonfiction         |            5
+-- Thriller           |            5
+-- Politics           |            5
+-- Mystery            |            4
+-- History            |            3
+-- Paranormal         |            3
+-- Contemporary       |            3
+
+------c) Cual es el libro más caro
+SELECT 
+    db.titulo,
+    fp.price_id,
+    dp.price_value
+FROM FactPage fp
+JOIN DimBook db ON fp.book_id = db.book_id
+JOIN DimPrice dp ON fp.price_id = dp.price_id
+ORDER BY dp.price_value DESC
+LIMIT 1;
+---R/ el libro mas caro es: The Perfect Play con un valor de 59,99
+
+
+
+-------d) Hay un libro con mas de 2 categorias?
+SELECT 
+    fp.book_id,
+    db.titulo,
+    COUNT(DISTINCT fp.category_id) AS num_categorias
+FROM FactPage fp
+JOIN DimBook db ON fp.book_id = db.book_id
+GROUP BY fp.book_id, db.titulo
+HAVING COUNT(DISTINCT fp.category_id) > 1;
+--R/ NO
+
+------e) Cual es el libro más barato por categoria
+SELECT DISTINCT ON (fp.category_id)
+    db.titulo,
+    dc.category_name,
+    dp.price_value AS precio_minimo
+FROM FactPage fp
+JOIN DimBook db ON fp.book_id = db.book_id
+JOIN DimPrice dp ON fp.price_id = dp.price_id
+JOIN DimCategory dc ON fp.category_id = dc.category_id
+ORDER BY fp.category_id, dp.price_value ASC, db.titulo;
+
+------R/
+--                 titulo                  |   category_name    | precio_minimo
+-----------------------------------------+--------------------+---------------
+-- Poems That Make Grown ...               | Academic           |         14.19
+-- The Constant Princess (The ...          | Add a comment      |         16.62
+-- I Am Pilgrim (Pilgrim ...               | Adult Fiction      |         10.60
+-- Tastes Like Fear (DI ...                | Art                |         10.69
+-- Brilliant Beacons: A History ...        | Autobiography      |         11.45
+-- An Abundance of Katherines              | Biography          |         10.00
+-- The Third Wave: An ...                  | Business           |         12.61
+-- Greek Mythic History                    | Childrens          |         10.23
+-- Patience                                | Christian          |         10.16
+-- Orchestra of Exiles: The ...            | Christian Fiction  |         12.36
+-- The Project                             | Classics           |         10.65
+-- Libertarianism for Beginners            | Contemporary       |         51.33
+-- The Road to Little ...                  | Crime              |         23.21
+-- In Her Wake                             | Cultural           |         12.84
+-- The Power Greens Cookbook: ...          | Default            |         11.05
+-- Reservations for Two                    | Erotica            |         11.10
+-- Counting Thyme                          | Fantasy            |         10.62
+-- The Sleep Revolution: Transforming ...  | Fiction            |         11.68
+-- History of Beauty                       | Food and Drink     |         10.29
+-- The Four Agreements: A ...              | Health             |         17.66
+-- Sophie's World                          | Historical         |         15.94
+-- The Hook Up (Game ...                   | Historical Fiction |         36.29
+-- We Are All Completely ...               | History            |         24.04
+-- Every Heart a Doorway ...               | Horror             |         12.16
+-- The Tipping Point: How ...              | Humor              |         10.02
+-- The Origin of Species                   | Music              |         10.01
+-- The Bulletproof Diet: Lose ...          | Mystery            |         49.05
+-- Pet Sematary                            | New Adult          |         10.56
+-- You Are a Badass: ...                   | Nonfiction         |         12.08
+-- You Are What You ...                    | Novels             |         21.87
+-- Blue Like Jazz: Nonreligious ...        | Paranormal         |         25.77
+-- The Long Shadow of ...                  | Parenting          |         10.97
+-- The Argonauts                           | Philosophy         |         10.93
+-- Counted With the Stars ...              | Poetry             |         17.97
+-- Louisa: The Extraordinary Life ...      | Politics           |         16.85
+-- Some Women                              | Psychology         |         13.73
+-- Dark Notes                              | Religion           |         19.19
+-- Amid the Chaos                          | Romance            |         36.58
+-- The Lucifer Effect: Understanding ...   | Science            |         10.40
+-- Old School (Diary of ...                | Science Fiction    |         11.83
+-- The Girl You Left ...                   | Self Help          |         15.79
+-- Suzie Snowflake: One beautiful ...      | Sequential Art     |         54.81
+
+
+
+
+------f) Cuanto más caro o mas bataro es cada libro respecto al promedio de su categoria
+WITH AvgPricePerCategory AS (
+    SELECT 
+        fp.category_id,
+        AVG(dp.price_value) AS avg_price
+    FROM FactPage fp
+    JOIN DimPrice dp ON fp.price_id = dp.price_id
+    GROUP BY fp.category_id
+)
+SELECT 
+    db.titulo,
+    dc.category_name,
+    dp.price_value,
+    apc.avg_price,
+    (dp.price_value - apc.avg_price) AS diferencia
+FROM FactPage fp
+JOIN DimBook db ON fp.book_id = db.book_id
+JOIN DimPrice dp ON fp.price_id = dp.price_id
+JOIN DimCategory dc ON fp.category_id = dc.category_id
+JOIN AvgPricePerCategory apc ON fp.category_id = apc.category_id
+ORDER BY dc.category_name, diferencia DESC;
+-----R 
+--                     titulo                     |   category_name    | price_value |      avg_price      |      diferencia
+------------------------------------------------+--------------------+-------------+---------------------+----------------------
+-- Slow States of Collapse: ...                   | Academic           |       57.31 | 35.9742105263157895 |  21.3357894736842105
+-- Slow States of Collapse: ...                   | Academic           |       57.31 | 35.9742105263157895 |  21.3357894736842105
+-- Out of Print: City ...                         | Academic           |       53.64 | 35.9742105263157895 |  17.6657894736842105
+-- Out of Print: City ...                         | Academic           |       53.64 | 35.9742105263157895 |  17.6657894736842105
+-- The Black Maria                                | Academic           |       52.15 | 35.9742105263157895 |  16.1757894736842105
+-- The Black Maria                                | Academic           |       52.15 | 35.9742105263157895 |  16.1757894736842105
+-- A Light in the ...                             | Academic           |       51.77 | 35.9742105263157895 |  15.7957894736842105
+-- A Light in the ...                             | Academic           |       51.77 | 35.9742105263157895 |  15.7957894736842105
+-- Leave This Song Behind: ...                    | Academic           |       51.17 | 35.9742105263157895 |  15.1957894736842105
+-- Leave This Song Behind: ...                    | Academic           |       51.17 | 35.9742105263157895 |  15.1957894736842105
+-- Quarter Life Poetry: Poems ...                 | Academic           |       50.89 | 35.9742105263157895 |  14.9157894736842105
+-- Quarter Life Poetry: Poems ...                 | Academic           |       50.89 | 35.9742105263157895 |  14.9157894736842105
+-- salt.                                          | Academic           |       46.78 | 35.9742105263157895 |  10.8057894736842105
+-- salt.                                          | Academic           |       46.78 | 35.9742105263157895 |  10.8057894736842105
+-- Night Sky with Exit ...                        | Academic           |       41.05 | 35.9742105263157895 |   5.0757894736842105
+-- Night Sky with Exit ...                        | Academic           |       41.05 | 35.9742105263157895 |   5.0757894736842105
+-- Howl and Other Poems                           | Academic           |       40.45 | 35.9742105263157895 |   4.4757894736842105
+-- Howl and Other Poems                           | Academic           |       40.45 | 35.9742105263157895 |   4.4757894736842105
+-- The Crossover                                  | Academic           |       38.77 | 35.9742105263157895 |   2.7957894736842105
+-- The Crossover                                  | Academic           |       38.77 | 35.9742105263157895 |   2.7957894736842105
+-- You can't bury them ...                        | Academic           |       33.63 | 35.9742105263157895 |  -2.3442105263157895
+-- You can't bury them ...                        | Academic           |       33.63 | 35.9742105263157895 |  -2.3442105263157895
+-- Twenty Love Poems and ...                      | Academic           |       30.95 | 35.9742105263157895 |  -5.0242105263157895
+-- Twenty Love Poems and ...                      | Academic           |       30.95 | 35.9742105263157895 |  -5.0242105263157895
+-- Les Fleurs du Mal                              | Academic           |       29.04 | 35.9742105263157895 |  -6.9342105263157895
+-- Les Fleurs du Mal                              | Academic           |       29.04 | 35.9742105263157895 |  -6.9342105263157895
+-- Olio                                           | Academic           |       23.88 | 35.9742105263157895 | -12.0942105263157895
+-- Olio                                           | Academic           |       23.88 | 35.9742105263157895 | -12.0942105263157895
+--Shakespeare's Sonnets                          | Academic           |       20.66 | 35.9742105263157895 | -15.3142105263157895
+-- Shakespeare's Sonnets                          | Academic           |       20.66 | 35.9742105263157895 | -15.3142105263157895
+-- Booked                                         | Academic           |       17.49 | 35.9742105263157895 | -18.4842105263157895
+-- Booked                                         | Academic           |       17.49 | 35.9742105263157895 | -18.4842105263157895
+-- The Collected Poems of ...                     | Academic           |       15.42 | 35.9742105263157895 | -20.5542105263157895
+-- The Collected Poems of ...                     | Academic           |       15.42 | 35.9742105263157895 | -20.5542105263157895
+-- Untitled Collection: Sabbath Poems ...         | Academic           |       14.27 | 35.9742105263157895 | -21.7042105263157895
+-- Untitled Collection: Sabbath Poems ...         | Academic           |       14.27 | 35.9742105263157895 | -21.7042105263157895
+-- Poems That Make Grown ...                      | Academic           |       14.19 | 35.9742105263157895 | -21.7842105263157895
+-- Poems That Make Grown ...                      | Academic           |       14.19 | 35.9742105263157895 | -21.7842105263157895
+-- The Last Painting of ...                       | Add a comment      |       55.55 | 33.6442307692307692 |  21.9057692307692308
+-- The Last Painting of ...                       | Add a comment      |       55.55 | 33.6442307692307692 |  21.9057692307692308
+-- A Flight of Arrows ...                         | Add a comment      |       55.53 | 33.6442307692307692 |  21.8857692307692308
+-- A Flight of Arrows ...                         | Add a comment      |       55.53 | 33.6442307692307692 |  21.8857692307692308
+
+
+---g) Asumiendo que se venden todos los libros que están en stock en este momento
+---¿Cual es el libro que daria más ingresos por categoria
+SELECT DISTINCT ON (fp.category_id)
+    db.titulo,
+    dc.category_name,
+    (dp.price_value * fp.stock) AS ingreso_maximo
+FROM FactPage fp
+JOIN DimBook db ON fp.book_id = db.book_id
+JOIN DimPrice dp ON fp.price_id = dp.price_id
+JOIN DimCategory dc ON fp.category_id = dc.category_id
+ORDER BY fp.category_id, ingreso_maximo DESC;
+-----R/
+                 titulo                  |   category_name    | ingreso_maximo
+-----------------------------------------+--------------------+----------------
+ A Light in the ...                      | Academic           |        1138.94
+ Tipping the Velvet                      | Add a comment      |        1074.80
+ Soumission                              | Adult Fiction      |        1002.00
+ Sharp Objects                           | Art                |         956.40
+ Sapiens: A Brief History ...            | Autobiography      |        1084.60
+ Aristotle and Dante Discover ...        | Biography          |         813.96
+ The Dirty Little Secrets ...            | Business           |         633.46
+ Aladdin and His Wonderful ...           | Childrens          |        1009.47
+ Scott Pilgrim's Precious Little ...     | Christian          |         993.51
+ Our Band Could Be ...                   | Christian Fiction  |        1087.75
+ Mesaerion: The Best Science ...         | Classics           |         714.21
+ Libertarianism for Beginners            | Contemporary       |         975.27
+ It's Only the Himalayas                 | Crime              |         858.23
+ Behind Closed Doors                     | Cultural           |         939.96
+ The Pioneer Woman Cooks: ...            | Default            |         902.56
+ Suddenly in Love (Lake ...              | Erotica            |         839.85
+ Birdsong: A Story in ...                | Fantasy            |        1038.16
+ The Electric Pencil: Drawings ...       | Fiction            |         896.96
+ Wall and Piece                          | Food and Drink     |         795.24
+ Chasing Heaven: What Dying ...          | Health             |         567.00
+ The Death of Humanity: ...              | Historical         |         929.76
+ The Matchmaker's Playbook (Wingmen ...  | Historical Fiction |         837.75
+ Someone Like You (The ...               | History            |         739.06
+ Masks and Shadows                       | Horror             |         902.40
+ Judo: Seven Steps to ...                | Humor              |         862.40
+

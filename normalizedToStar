@@ -1,0 +1,39 @@
+-- 1) Poblar DimCategory
+INSERT INTO DimCategory (category_name)
+SELECT DISTINCT category
+FROM Category
+WHERE category IS NOT NULL;
+
+-- 2) Poblar DimBook
+INSERT INTO DimBook (upc, titulo, rating, link_portada, descripcion)
+SELECT 
+  b.upc,
+  b.titulo,
+  b.rating,
+  b.link_portada,
+  b.descripcion
+FROM Books b
+ON CONFLICT (upc) DO NOTHING;
+
+-- 3) Poblar DimPrice
+INSERT INTO DimPrice (price_type, price_value)
+SELECT DISTINCT p.type, p.value
+FROM Price p
+WHERE p.type IS NOT NULL
+
+
+-- 5) Poblar FactPage
+INSERT INTO FactPage (book_id, price_id, category_id, stock)
+SELECT
+    db.book_id,           
+    p.price_id,           
+    b.category_id,        
+    COALESCE(b.stock, 0)  
+FROM Price p
+JOIN Books b ON p.book_upc = b.upc
+JOIN DimBook db ON db.upc = b.upc;
+
+
+
+
+
